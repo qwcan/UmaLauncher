@@ -461,6 +461,24 @@ class GrandMastersFragmentsSettings(se.NewSettings):
             "#90EE90",
             se.SettingType.COLOR
         ),
+        "highlight_scenario_link": se.Setting(
+            "Highlight Progenitors",
+            "Outlines the fragment on a facility where Progenitors and Guides is training.",
+            True,
+            se.SettingType.BOOL
+        ),
+        "scenario_link_color": se.Setting(
+            "Progenitors color",
+            "Outline when Progenitors and Guides is on this facility but not in friendship training.",
+            "#00897B",
+            se.SettingType.COLOR
+        ),
+        "scenario_link_rainbow_color": se.Setting(
+            "Progenitors friendship color",
+            "Outline when Progenitors and Guides is giving friendship training.",
+            "#AA00FF",
+            se.SettingType.COLOR
+        ),
     }
 
 class GrandMastersFragmentsRow(hte.Row):
@@ -482,14 +500,26 @@ class GrandMastersFragmentsRow(hte.Row):
             fragment_id = command['gm_fragment']
             is_double = bool(command['gm_fragment_double'])
 
-            cell_text = f"<div style=\"display: flex; align-items: center; justify-content: center;\"><img src=\"{util.get_gm_fragment_dict()[fragment_id]}\" height=\"30\" width=\"28\" />"
+            ring_style = ""
+            cell_title = ""
+            if self.settings.highlight_scenario_link.value and command.get('has_scenario_link_support'):
+                if command.get('scenario_link_support_rainbow'):
+                    ring_color = self.settings.scenario_link_rainbow_color.value
+                    cell_title = "Progenitors and Guides (friendship training)"
+                else:
+                    ring_color = self.settings.scenario_link_color.value
+                    cell_title = "Progenitors and Guides"
+                # Ring is on the inner div. Table cells use border-collapse, which drops box-shadow on td in Chrome.
+                ring_style = f"outline:3px solid {ring_color};outline-offset:1px;border-radius:4px;padding:1px;"
+
+            cell_text = f"<div style=\"display: flex; align-items: center; justify-content: center;{ring_style}\"><img src=\"{util.get_gm_fragment_dict()[fragment_id]}\" height=\"30\" width=\"28\" />"
 
             if is_double:
                 cell_text += "<div>x2</div>"
             
             cell_text += "</div>"
 
-            cells.append(hte.Cell(cell_text, bold=True, color=self.settings.double_color.value))
+            cells.append(hte.Cell(cell_text, bold=True, color=self.settings.double_color.value, title=cell_title))
 
         return cells
     
@@ -588,8 +618,8 @@ class GrandLiveTokensDistributionRow(hte.Row):
 
             cell_text += "</div>"
 
-            # Bold highlight for training with SSR Light Hello
-            if self.settings.highlight_light_hello.value and command.get('has_ssr_light_hello'):
+            # Bold highlight when a scenario-linked support is on this facility (SSR Light Hello).
+            if self.settings.highlight_light_hello.value and command.get('has_scenario_link_support'):
                 cells.append(hte.Cell(cell_text, bold=True, color=self.settings.highlight_light_hello_color.value))
             else:
                 cells.append(hte.Cell(cell_text))

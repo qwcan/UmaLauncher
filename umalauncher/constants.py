@@ -59,6 +59,13 @@ SUPPORT_TYPE_TO_COMMAND_IDS = {
     "group": []
 }
 
+# Scenario-linked supports used for indicators.
+# scenario_id -> support_card_id
+SCENARIO_LINK_SUPPORT_IDS = {
+    3: (30052,), # Grand Live: Light Hello
+    5: (30137,), # Grand Masters: Progenitors
+}
+
 COMMAND_ID_TO_KEY = {
     101: "speed",
     105: "stamina",
