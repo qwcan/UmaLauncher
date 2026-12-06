@@ -129,6 +129,22 @@ class TrainingPartner():
         effective_bond = new_bond - starting_bond
         return max(effective_bond, 0)
 
+
+# Friendship training for one support card on one facility.
+# Specialty cards: bond >= 80 on their own training type.
+# Group cards: their passion-zone effect (support_card_data.effect_id) is active.
+# Friend cards are not counted.
+# Byerley Turk's Divine Wisdom (chara 9042) makes every non-friend card rainbow.
+def support_partner_is_rainbow(support_card_type, starting_bond, command_id, passion_effect_id, chara_effect_ids, venus_active_chara_id):
+    if support_card_type not in ("group", "friend") and starting_bond >= 80 and command_id in constants.SUPPORT_TYPE_TO_COMMAND_IDS[support_card_type]:
+        return True
+    if support_card_type == "group" and passion_effect_id in chara_effect_ids:
+        return True
+    if support_card_type != "friend" and venus_active_chara_id == 9042:
+        return True
+    return False
+
+
 class HelperTable():
     carrotjuicer = None
     selected_preset = None
@@ -337,6 +353,8 @@ class HelperTable():
         uaf_sport_competition = {}
         uaf_consultations_left = {}
 
+        link_ids = constants.SCENARIO_LINK_SUPPORT_IDS.get(scenario_id, ())
+
         for command in all_commands.values():
             if command['command_id'] not in constants.COMMAND_ID_TO_KEY:
                 continue
@@ -376,12 +394,16 @@ class HelperTable():
             spirit_id = 0
             spirit_boost = 0
             venus_blue_active = False
+            venus_active_chara_id = None
             if 'venus_data_set' in data:
                 if 'spirit_data' in command:
                     spirit_id = command['spirit_data']['spirit_id']
                     spirit_boost = command['spirit_data']['is_boost']
-                if len(data['venus_data_set']['venus_spirit_active_effect_info_array']) > 0 and data['venus_data_set']['venus_spirit_active_effect_info_array'][0]['chara_id'] == 9041:
-                    venus_blue_active = True
+                active_effects = data['venus_data_set']['venus_spirit_active_effect_info_array']
+                if len(active_effects) > 0:
+                    venus_active_chara_id = active_effects[0]['chara_id']
+                    if venus_active_chara_id == 9041:
+                        venus_blue_active = True
 
 
             tip_gains_total = [0]
@@ -391,8 +413,9 @@ class HelperTable():
             partner_count = 0
             useful_partner_count = 0
             riko_count = 0
-            # True only when SSR Light Hello (30052) from the support deck is on this facility.
-            has_ssr_light_hello = False
+            # Scenario-linked support (see SCENARIO_LINK_SUPPORT_IDS) on this facility.
+            has_scenario_link_support = False
+            scenario_link_support_rainbow = False
             num_hints = len(command.get('tips_event_partner_array', []))
             if num_hints:
                 hint_partners += command.get('tips_event_partner_array')
@@ -412,22 +435,28 @@ class HelperTable():
                     if support_card_type != 'friend' or support_id == 30160 and scenario_id in (6,) or support_id == 30052 and scenario_id in (3,) or support_id == 30188 and support_id in (7,):
                         useful_partner_count += 1
 
-                    if support_card_type not in ("group", "friend") and training_partner.starting_bond >= 80 and command['command_id'] in constants.SUPPORT_TYPE_TO_COMMAND_IDS[support_card_type]:
-                        rainbow_count += 1
-                    elif support_card_type == "group" and util.get_group_support_id_to_passion_zone_effect_id_dict()[support_id] in data['chara_info']['chara_effect_id_array']:
-                        rainbow_count += 1
-                    elif support_card_type != 'friend' and 'venus_data_set' in data and \
-                            len(data['venus_data_set']['venus_spirit_active_effect_info_array']) > 0 and \
-                                data['venus_data_set']['venus_spirit_active_effect_info_array'][0]['chara_id'] == 9042:
+                    passion_effect_id = None
+                    if support_card_type == "group":
+                        passion_effect_id = util.get_group_support_id_to_passion_zone_effect_id_dict()[support_id]
+                    partner_rainbow = support_partner_is_rainbow(
+                        support_card_type,
+                        training_partner.starting_bond,
+                        command['command_id'],
+                        passion_effect_id,
+                        data['chara_info']['chara_effect_id_array'],
+                        venus_active_chara_id,
+                    )
+                    if partner_rainbow:
                         rainbow_count += 1
 
                     # Checking if Support card is Riko Kashimoto
                     if support_id == 30036 or support_id == 10060:
                         riko_count = 1
 
-                    # SSR Light Hello (Grand Live)
-                    if support_id == 30052:
-                        has_ssr_light_hello = True
+                    if support_id in link_ids:
+                        has_scenario_link_support = True
+                        if partner_rainbow:
+                            scenario_link_support_rainbow = True
 
                 elif training_partner_id > 1000:  # TODO: Maybe 1000 < training_partner_id < 9000
                     useful_partner_count += 1
@@ -648,7 +677,8 @@ class HelperTable():
                 'riko_count': riko_count,
                 'feeling_turn_array': feeling_turn_array,
                 'feeling_turn_info_array': feeling_turn_info_array,
-                'has_ssr_light_hello': has_ssr_light_hello,
+                'has_scenario_link_support': has_scenario_link_support,
+                'scenario_link_support_rainbow': scenario_link_support_rainbow,
             }
 
         # Simplify everything down to a dict with only the keys we care about.
